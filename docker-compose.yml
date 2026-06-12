@@ -1,0 +1,114 @@
+# Customer Churn MLOps stack: Airflow (LocalExecutor + Postgres) + MLflow.
+#
+#   Airflow UI : http://localhost:8080  (user: airflow / pass: airflow)
+#   MLflow UI  : http://localhost:5000
+#
+# Bring up:   docker compose up -d --build
+# Tear down:  docker compose down            (add -v to also drop the DB volume)
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile.airflow
+  image: churn-airflow:2.10.3
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    # Make `src` importable from DAGs (project is mounted at /opt/airflow).
+    PYTHONPATH: /opt/airflow
+    # Point all pipeline code at the MLflow tracking server on the compose network.
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./src:/opt/airflow/src
+    - ./configs:/opt/airflow/configs
+    - ./data:/opt/airflow/data
+    - ./artifacts:/opt/airflow/artifacts
+    - ./logs:/opt/airflow/logs
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 5
+    restart: always
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: churn-mlflow:latest
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
+    ports:
+      # Host 5001 -> container 5000. macOS reserves host port 5000 for AirPlay
+      # Receiver (Control Center). The compose network still uses mlflow:5000,
+      # so Airflow is unaffected. Override with MLFLOW_HOST_PORT if needed.
+      - "${MLFLOW_HOST_PORT:-5001}:5000"
+    volumes:
+      - ./mlflow:/mlflow
+    restart: always
+
+  # One-shot init: migrate the metadata DB and create the web UI admin user.
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "${_AIRFLOW_WWW_USER_USERNAME:-airflow}" \
+          --password "${_AIRFLOW_WWW_USER_PASSWORD:-airflow}" \
+          --firstname Air --lastname Flow --role Admin --email admin@example.com \
+          || true
+    restart: on-failure
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-db:

@@ -216,3 +216,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ── Churn MLOps project (PRD §24) ──────────────────────────────────────────
+# MLflow local stores / runs
+mlruns/
+mlflow/mlflow.db
+mlflow/artifacts/
+
+# Datasets and generated outputs (keep the .gitkeep placeholders, drop the data)
+data/raw/*.csv
+data/processed/*.csv
+data/inference/*.csv
+data/predictions/*.csv
+
+# Pipeline artifacts (reports, plots, monitoring, serialized preprocessor)
+artifacts/
+*.joblib
+
+.DS_Store
+
+
+# Airflow task logs
+logs/

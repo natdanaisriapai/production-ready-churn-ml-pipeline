@@ -1,0 +1,12 @@
+# Custom Airflow image: the official 2.10.x image + this project's ML libraries.
+# Building these into the image (rather than _PIP_ADDITIONAL_REQUIREMENTS) means
+# they install once at build time instead of on every container start.
+FROM apache/airflow:2.10.3-python3.11
+
+# numpy/pandas/PyYAML ship with Airflow; we add the ML stack. Versions are kept
+# loose enough to let pip resolve against Airflow's pinned dependencies.
+RUN pip install --no-cache-dir \
+    "mlflow==2.16.2" \
+    "scikit-learn==1.5.2" \
+    "matplotlib==3.9.2" \
+    "joblib==1.4.2"

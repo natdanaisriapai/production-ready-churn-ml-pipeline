@@ -1,0 +1,39 @@
+project:
+  name: customer_churn_mlops
+  random_state: 42
+
+data:
+  raw_path: data/raw/Telco-Customer-Churn.csv
+  processed_train_path: data/processed/train.csv
+  processed_test_path: data/processed/test.csv
+  inference_input_path: data/inference/new_customers.csv
+  prediction_output_path: data/predictions/churn_predictions.csv
+
+target:
+  column: Churn
+  # Quoted so PyYAML does not parse Yes/No as booleans (YAML 1.1 behaviour).
+  positive_label: "Yes"
+  negative_label: "No"
+
+model:
+  registered_model_name: churn_prediction_model
+  experiment_name: customer_churn_experiment
+  metric_for_selection: roc_auc
+
+training:
+  test_size: 0.2
+  models:
+    - logistic_regression
+    - random_forest
+    - gradient_boosting
+
+monitoring:
+  report_path: artifacts/monitoring/monitoring_report.json
+  missing_value_threshold: 0.1
+  drift_warning_threshold: 0.2
+
+artifacts:
+  preprocessor_path: artifacts/preprocessor.joblib
+  data_validation_report_path: artifacts/reports/data_validation_report.json
+  inference_validation_report_path: artifacts/reports/inference_validation_report.json
+  plots_dir: artifacts/plots

@@ -1,0 +1,12 @@
+# Core ML + pipeline dependencies.
+# NOTE: Apache Airflow is provided by the official Airflow Docker image and is
+# installed there with version constraints; it is intentionally NOT pinned here
+# so this file stays usable for the MLflow image and local (non-Airflow) dev.
+mlflow==2.16.2
+scikit-learn==1.5.2
+pandas==2.2.3
+numpy==1.26.4
+PyYAML==6.0.2
+joblib==1.4.2
+matplotlib==3.9.2
+pytest==8.3.3
